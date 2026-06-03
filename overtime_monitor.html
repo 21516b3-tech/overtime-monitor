@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>超過勤務モニター</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #080808;
+    color: #fff;
+    font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+  }
+
+  .monitor {
+    width: 100%;
+    max-width: 700px;
+    padding: 3rem 2.5rem 2.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  .date-label {
+    font-size: 15px;
+    color: #555;
+    letter-spacing: 0.08em;
+    margin-bottom: 1.5rem;
+  }
+
+  .section-label {
+    font-size: 12px;
+    letter-spacing: 0.18em;
+    color: #555;
+    margin-bottom: 0.5rem;
+  }
+
+  .current-time {
+    font-size: clamp(72px, 14vw, 120px);
+    font-weight: 300;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    color: #e8e8e8;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 2.5rem;
+  }
+
+  .divider {
+    width: 1px;
+    height: 48px;
+    background: linear-gradient(to bottom, transparent, #333, transparent);
+    margin-bottom: 2.5rem;
+  }
+
+  .overtime-section {
+    text-align: center;
+    margin-bottom: 1.25rem;
+  }
+
+  .overtime-value {
+    font-size: clamp(56px, 11vw, 88px);
+    font-weight: 300;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    transition: color 0.8s ease;
+  }
+
+  .unit {
+    font-size: 0.4em;
+    font-weight: 400;
+    opacity: 0.7;
+    margin: 0 2px;
+    vertical-align: 0.1em;
+  }
+
+  .overtime-value.normal  { color: #5eead4; }
+  .overtime-value.warning { color: #fbbf24; }
+  .overtime-value.danger  { color: #f87171; }
+
+  .message {
+    font-size: clamp(15px, 2.5vw, 18px);
+    text-align: center;
+    line-height: 1.7;
+    min-height: 2em;
+    transition: color 0.8s ease;
+    margin-bottom: 1.75rem;
+  }
+
+  .message.normal  { color: #5eead4; }
+  .message.warning { color: #fbbf24; }
+  .message.danger  { color: #fca5a5; }
+
+  .bar-wrap {
+    width: 100%;
+    max-width: 480px;
+    background: #1c1c1c;
+    border-radius: 99px;
+    height: 6px;
+    overflow: hidden;
+    margin-bottom: 2.5rem;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 1.2s ease, background 0.8s ease;
+  }
+
+  .bar-fill.normal  { background: #5eead4; }
+  .bar-fill.warning { background: #fbbf24; }
+  .bar-fill.danger  { background: #f87171; }
+
+  .settings {
+    display: flex;
+    gap: 2rem;
+    align-items: center;
+    padding: 1rem 1.5rem;
+    background: #111;
+    border: 0.5px solid #222;
+    border-radius: 10px;
+  }
+
+  .setting-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .setting-item label {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: #555;
+  }
+
+  .setting-item input[type="time"] {
+    background: #1a1a1a;
+    border: 0.5px solid #333;
+    color: #bbb;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 16px;
+    font-family: inherit;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .setting-item input[type="time"]:focus {
+    border-color: #555;
+  }
+
+  .monthly-note {
+    margin-top: 1.5rem;
+    font-size: 12px;
+    color: #3a3a3a;
+    text-align: center;
+    line-height: 1.8;
+  }
+
+  .pulse {
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+</style>
+</head>
+<body>
+<div class="monitor">
+  <div class="date-label" id="dateLabel"></div>
+  <div class="section-label">現在時刻</div>
+  <div class="current-time" id="currentTime">--:--:--</div>
+  <div class="divider"></div>
+  <div class="section-label">超過勤務時間</div>
+  <div class="overtime-section">
+    <div class="overtime-value normal" id="overtimeValue">
+      --<span class="unit">時間</span>--<span class="unit">分</span>
+    </div>
+  </div>
+  <div class="message normal" id="message">読み込み中...</div>
+  <div class="bar-wrap">
+    <div class="bar-fill normal" id="barFill" style="width: 0%"></div>
+  </div>
+  <div class="settings">
+    <div class="setting-item">
+      <label>出勤時刻</label>
+      <input type="time" id="startTime" value="08:00">
+    </div>
+    <div class="setting-item">
+      <label>定時退勤</label>
+      <input type="time" id="endTime" value="16:45">
+    </div>
+  </div>
+  <div class="monthly-note" id="monthlyNote"></div>
+</div>
+
+<script>
+  const startInput = document.getElementById('startTime');
+  const endInput   = document.getElementById('endTime');
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function toMin(timeStr) {
+    const [h, m] = timeStr.split(':').map(Number);
+    return h * 60 + m;
+  }
+
+  const MONTHLY_LIMIT = 45 * 60;
+
+  let monthlyOvertimeMin = 0;
+
+  function update() {
+    const now = new Date();
+    const h = now.getHours();
+    const m = now.getMinutes();
+    const s = now.getSeconds();
+    const nowMin = h * 60 + m;
+
+    const days = ['日','月','火','水','木','金','土'];
+    document.getElementById('dateLabel').textContent =
+      `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日（${days[now.getDay()]}）`;
+
+    document.getElementById('currentTime').textContent =
+      `${pad(h)}:${pad(m)}:${pad(s)}`;
+
+    const endMin   = toMin(endInput.value);
+    const startMin = toMin(startInput.value);
+    const workSpan = endMin - startMin;
+    const diffMin  = nowMin - endMin;
+
+    const valEl = document.getElementById('overtimeValue');
+    const msgEl = document.getElementById('message');
+    const barEl = document.getElementById('barFill');
+    const noteEl = document.getElementById('monthlyNote');
+
+    if (diffMin <= 0) {
+      const rem = -diffMin;
+      const rh = Math.floor(rem / 60);
+      const rm = rem % 60;
+      const worked = Math.max(0, nowMin - startMin);
+
+      valEl.className = 'overtime-value normal';
+      valEl.innerHTML = `${pad(rh)}<span class="unit">時間</span>${pad(rm)}<span class="unit">分</span>`;
+
+      msgEl.className = 'message normal';
+      if (diffMin === 0) {
+        msgEl.textContent = '定時です。お疲れさまでした。';
+      } else if (rem <= 30) {
+        msgEl.textContent = `定時まであと ${rm} 分です`;
+      } else {
+        msgEl.textContent = `勤務時間内です（残り ${rh > 0 ? rh + '時間' : ''}${rm}分）`;
+      }
+
+      barEl.className = 'bar-fill normal';
+      barEl.style.width = Math.min(100, Math.round(worked / workSpan * 100)) + '%';
+
+      noteEl.textContent = '';
+
+    } else {
+      const oh = Math.floor(diffMin / 60);
+      const om = diffMin % 60;
+      const cls = diffMin < 45 ? 'warning' : 'danger';
+
+      valEl.className = `overtime-value ${cls}`;
+      valEl.innerHTML = `${pad(oh)}<span class="unit">時間</span>${pad(om)}<span class="unit">分</span>`;
+
+      msgEl.className = `message ${cls}`;
+      if (diffMin < 30) {
+        msgEl.textContent = `定時から ${diffMin} 分が経過しています`;
+      } else if (diffMin < 60) {
+        msgEl.textContent = `すでに ${diffMin} 分の超過勤務です`;
+      } else {
+        msgEl.textContent = `${oh} 時間 ${om} 分の超過勤務になっています`;
+      }
+
+      barEl.className = `bar-fill ${cls}`;
+      barEl.style.width = Math.min(100, Math.round(diffMin / 180 * 100)) + '%';
+
+      const remaining = MONTHLY_LIMIT - (monthlyOvertimeMin + diffMin);
+      if (remaining > 0) {
+        const rh = Math.floor(remaining / 60);
+        const rm = remaining % 60;
+        noteEl.textContent = `月45時間上限まで残り ${rh > 0 ? rh + '時間' : ''}${rm}分`;
+      } else {
+        noteEl.textContent = `⚠ 月45時間の上限を超えています`;
+        noteEl.style.color = '#7f1d1d';
+      }
+    }
+  }
+
+  startInput.addEventListener('change', update);
+  endInput.addEventListener('change', update);
+
+  update();
+  setInterval(update, 1000);
+</script>
+</body>
+</html>
